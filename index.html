@@ -39,7 +39,8 @@ h1,.big{font-family:"Dela Gothic One","M PLUS 1p",sans-serif;font-weight:400}
 #endB.lose{color:#9fb7ff;text-shadow:0 5px 0 #3b3f8f,0 0 30px #0009}
 #lane,#pads,#ofs{transition:opacity .5s}
 .ended #lane,.ended #pads,.ended #ofs{opacity:0;pointer-events:none}
-#cover.res{background:linear-gradient(#24082f00 25%,#24082fdd 60%);place-items:end center;padding-bottom:5vh}
+#cover.res{background:linear-gradient(#24082f00 25%,#24082fdd 60%);padding-bottom:5vh}
+#cover.res>div{margin:auto auto 0}
 #pads{position:fixed;left:0;right:0;bottom:12px;height:var(--padH);display:flex;gap:12px;padding:0 14px;justify-content:center;touch-action:none}
 #pads button{flex:1;max-width:320px;height:100%;border-radius:20px;border:0;font:inherit;font-weight:800;font-size:18px;color:#24082f;cursor:pointer;box-shadow:0 6px 0 #0006;transition:transform .05s;touch-action:none}
 #pads button b{display:block;font-family:"Dela Gothic One";font-weight:400;font-size:28px;line-height:1}
@@ -66,9 +67,10 @@ h1,.big{font-family:"Dela Gothic One","M PLUS 1p",sans-serif;font-weight:400}
 #oppLane{display:block;width:100%;height:46px}
 #oppSt{font-size:11px;text-align:center;padding:2px 4px 4px;opacity:.8}
 /* メニュー */
-#cover{position:fixed;inset:0;display:grid;place-items:center;background:#24082fe8;z-index:5;text-align:center;padding:20px;overflow:auto}
+#cover{position:fixed;inset:0;display:flex;flex-direction:column;background:#24082fe8;z-index:5;text-align:center;padding:20px;overflow:auto}
 #cover h1{font-size:clamp(40px,9vw,72px);line-height:1.05;margin:0 0 8px;color:var(--sun);text-shadow:0 4px 0 var(--hot)}
 #cover p{max-width:34em;margin:8px auto}
+#cover>div{margin:auto;max-width:100%}
 .scr{display:none}.scr.on{display:block}
 .btn{margin:8px 6px 0;font:inherit;font-weight:800;font-size:18px;padding:12px 28px;border-radius:999px;border:0;background:var(--sun);color:#24082f;cursor:pointer;min-height:48px}
 .btn.sub{background:none;border:2px solid var(--ink);color:var(--ink);font-size:15px;padding:8px 18px}
@@ -81,7 +83,9 @@ h1,.big{font-family:"Dela Gothic One","M PLUS 1p",sans-serif;font-weight:400}
 #resTable td{padding:4px 14px}
 #resTable td:last-child{font-family:"Dela Gothic One";text-align:right}
 /* キャラ選択 */
-.picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px;max-width:640px;margin:12px auto}
+.picker{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;max-width:min(100%,680px);margin:12px auto;padding:4px 2px 8px;-webkit-overflow-scrolling:touch}
+.picker>.card{flex:0 0 84px;scroll-snap-align:start}
+.picker>.card:first-child{margin-left:auto}.picker>.card:last-child{margin-right:auto}
 .card{position:relative;border-radius:12px;overflow:hidden;border:3px solid transparent;background:#3d1450;cursor:pointer;padding:0;font:inherit;color:var(--ink)}
 .card img{width:100%;display:block;aspect-ratio:4/5;object-fit:cover}
 .card span{display:block;font-size:11px;font-weight:800;padding:3px 2px;line-height:1.25}
@@ -90,6 +94,14 @@ h1,.big{font-family:"Dela Gothic One","M PLUS 1p",sans-serif;font-weight:400}
 .card i{position:absolute;top:4px;left:4px;font-style:normal;font-size:11px;font-weight:800;background:var(--sun);color:#24082f;border-radius:6px;padding:0 6px}
 .card.taken i{background:var(--hot);color:#fff}
 .card:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#helpBtn{margin-top:16px;font:inherit;font-size:13px;font-weight:800;background:none;border:0;color:var(--ink);opacity:.75;text-decoration:underline;cursor:pointer;padding:8px 12px;min-height:44px}
+#help{position:fixed;inset:0;z-index:9;display:none;background:#0009;padding:16px;overflow:auto}
+#help.on{display:flex}
+#help .box{margin:auto;max-width:560px;background:#3a1050;border-radius:18px;padding:18px 20px;box-shadow:0 10px 40px #000a;text-align:left}
+#help h2{font-family:"Dela Gothic One";font-weight:400;font-size:26px;margin:0 0 8px;color:var(--sun)}
+#help ul{margin:0 0 12px;padding-left:1.2em;font-size:15px;line-height:1.6}
+#help li{margin:6px 0}
+#help .btn{display:block;margin:8px auto 0}
 kbd{font-family:inherit;background:#fff2;border-radius:6px;padding:0 8px;font-weight:800}
 .note{font-size:13px;opacity:.75}
 </style>
@@ -112,11 +124,22 @@ kbd{font-family:inherit;background:#fff2;border-radius:6px;padding:0 8px;font-we
 <div id="endB" class="big"></div>
 <div id="ofs"></div>
 <div id="pads"><button id="up"><b class="key">A</b>上半身</button><button id="lo"><b class="key">Z</b>下半身</button></div>
+<div id="help" role="dialog" aria-modal="true" aria-labelledby="helpT"><div class="box">
+  <h2 id="helpT">ゲーム説明</h2>
+  <ul>
+    <li>流れてくるボールが真ん中の線に重なったときに押します。上のラインは<b>上半身</b>（<span class="key"><kbd>A</kbd>／</span>左のボタン）、下のラインは<b>下半身</b>（<span class="key"><kbd>Z</kbd>／</span>右のボタン）。</li>
+    <li>ボールの芯に合わせると <b>PERFECT</b>（100点）、ボールに重なれば <b>GOOD</b>（50点）。ボールから外れたり、ちがうラインのボタンを押すとミス。</li>
+    <li>表拍でも裏拍でもボールが来ます。白い点の入ったボールが表拍です。</li>
+    <li><b>PERFECTを5回続けるとスペシャルダンス！</b> 何もしなくても1拍ごとに300点入り、さらに黄色いボールを決めると +200（GOOD は +100）。</li>
+    <li>当たるとキャラはノリノリに、外すとちょっとダサい動きになります。</li>
+    <li><b>対戦</b>：「ルームを作る」で出た4桁のコードを相手に伝え、相手は「ルームに入る」。キャラは早い者勝ちで、同じキャラは選べません。左上の小窓に相手の踊りが映ります。</li>
+    <li class="key">音がずれて感じるときは ← → キーで判定を10ms単位で補正できます。</li>
+  </ul>
+  <button class="btn" id="helpClose">とじる</button>
+</div></div>
 <div id="cover"><div>
   <div id="sMenu" class="scr on">
     <h1>リズムダンス</h1>
-    <p>流れてくるボールに合わせて、上のラインは<span class="key"> <kbd>A</kbd> </span>上半身、下のラインは<span class="key"> <kbd>Z</kbd> </span>下半身。<br>PERFECTを5回続けるとスペシャルダンス！ スペシャル中の黄色いボールを決めるとさらにボーナス。</p>
-    <p class="note key">ずれを感じたら ← → キーで判定タイミングを補正（10ms単位）</p>
     <div class="note">キャラを選んでね</div>
     <div class="picker" id="pkMenu"></div>
     <div id="menuMsg">読み込み中…</div>
@@ -124,6 +147,7 @@ kbd{font-family:inherit;background:#fff2;border-radius:6px;padding:0 8px;font-we
     <button class="btn" id="host" disabled>ルームを作る</button><br>
     <input id="code" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="ルームコード">
     <button class="btn" id="join" disabled>ルームに入る</button><br>
+    <button id="helpBtn">ゲーム説明</button>
   </div>
   <div id="sRoom" class="scr">
     <h1 style="font-size:36px">対戦ルーム</h1>
@@ -184,26 +208,31 @@ const ring=new THREE.Mesh(new THREE.RingGeometry(1.4,1.55,64),new THREE.MeshBasi
 ring.rotation.x=-Math.PI/2;ring.position.y=.01;scene.add(ring);
 const pillars=[];
 for(let i=0;i<10;i++){const a=-1.35+i/9*2.7,m=new THREE.Mesh(new THREE.BoxGeometry(.25,4,.25),new THREE.MeshBasicMaterial({color:i%2?0xff4f79:0x4fe3c1}));m.position.set(Math.sin(a)*6,2,-Math.cos(a)*6+1);scene.add(m);pillars.push(m)}
-// 紙吹雪（スペシャル中に舞う）
-const CN=600,cf=new THREE.InstancedMesh(new THREE.PlaneGeometry(.07,.045),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),CN);
-cf.frustumCulled=false;scene.add(cf);
-const CCOL=[0xff4f79,0xffd23f,0x4fe3c1,0xffffff,0x7aa8ff,0xff9f40,0xc77dff],cp=[],_m=new THREE.Matrix4(),_qq=new THREE.Quaternion(),_e=new THREE.Euler(),_s=new THREE.Vector3(),_pp=new THREE.Vector3(),_col=new THREE.Color();
-for(let i=0;i<CN;i++){cp.push({x:0,y:-9,z:0,vy:0,ph:Math.random()*7,sw:.5+Math.random(),rx:Math.random()*7,ry:Math.random()*7,sr:3+Math.random()*6,on:false});cf.setColorAt(i,_col.set(CCOL[i%CCOL.length]))}
-function cfSpawn(c,top){c.x=(Math.random()-.5)*6;c.z=-1.8+Math.random()*3.4;c.y=top?3.2+Math.random()*1.2:.4+Math.random()*3.6;c.vy=.55+Math.random()*.6;c.on=true}
-function confettiBurst(){for(const c of cp)cfSpawn(c,false)}
-function confettiUpdate(dt,t,keep){
-  for(let i=0;i<CN;i++){const c=cp[i];
-    if(c.on){c.y-=c.vy*dt;c.x+=Math.sin(t*c.sw*3+c.ph)*.5*dt;c.rx+=c.sr*dt;c.ry+=c.sr*.7*dt;
-      if(c.y<0){if(keep)cfSpawn(c,true);else c.on=false}}
-    _s.setScalar(c.on?1:0);_pp.set(c.x,c.y,c.z);_qq.setFromEuler(_e.set(c.rx,c.ry,0));cf.setMatrixAt(i,_m.compose(_pp,_qq,_s))}
-  cf.instanceMatrix.needsUpdate=true;
+// 紙吹雪（スペシャル中と勝利時に舞う）。自分のステージ用と相手の小窓用に2つ作る
+const CCOL=[0xff4f79,0xffd23f,0x4fe3c1,0xffffff,0x7aa8ff,0xff9f40,0xc77dff],_m=new THREE.Matrix4(),_qq=new THREE.Quaternion(),_e=new THREE.Euler(),_s=new THREE.Vector3(),_pp=new THREE.Vector3(),_col=new THREE.Color();
+function makeConfetti(sc,N,W,top,size){
+  const cf=new THREE.InstancedMesh(new THREE.PlaneGeometry(.07*size,.045*size),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),N),cp=[];
+  cf.frustumCulled=false;sc.add(cf);
+  for(let i=0;i<N;i++){cp.push({x:0,y:-9,z:0,vy:0,ph:Math.random()*7,sw:.5+Math.random(),rx:Math.random()*7,ry:Math.random()*7,sr:3+Math.random()*6,on:false});cf.setColorAt(i,_col.set(CCOL[i%CCOL.length]))}
+  const spawn=(c,t)=>{c.x=(Math.random()-.5)*W;c.z=-1.8+Math.random()*3.4;c.y=t?top+Math.random()*1.2:.4+Math.random()*(top+.4);c.vy=.55+Math.random()*.6;c.on=true};
+  const C={keepUntil:0};
+  C.burst=()=>{for(const c of cp)spawn(c,false)};
+  C.update=(dt,t,keep)=>{
+    for(let i=0;i<N;i++){const c=cp[i];
+      if(c.on){c.y-=c.vy*dt;c.x+=Math.sin(t*c.sw*3+c.ph)*.5*dt;c.rx+=c.sr*dt;c.ry+=c.sr*.7*dt;
+        if(c.y<0){if(keep)spawn(c,true);else c.on=false}}
+      _s.setScalar(c.on?1:0);_pp.set(c.x,c.y,c.z);_qq.setFromEuler(_e.set(c.rx,c.ry,0));cf.setMatrixAt(i,_m.compose(_pp,_qq,_s))}
+    cf.instanceMatrix.needsUpdate=true};
+  return C;
 }
+const conf=makeConfetti(scene,600,6,3.2,1);
 
 // ---- 3D：対戦相手の小窓用ステージ ----
 const oScene=new THREE.Scene();oScene.background=new THREE.Color(0x30103f);
 oScene.add(new THREE.HemisphereLight(0xffd6ea,0x2a0a3a,1.6));
 const oDir=new THREE.DirectionalLight(0xffffff,1.6);oDir.position.set(2,4,4);oScene.add(oDir);
 const oFloor=new THREE.Mesh(new THREE.CircleGeometry(1.6,48),new THREE.MeshBasicMaterial({color:0x4a1a60}));oFloor.rotation.x=-Math.PI/2;oScene.add(oFloor);
+const oConf=makeConfetti(oScene,260,3.4,2.4,1.4);
 const oCam=new THREE.PerspectiveCamera(32,1,.1,30);oCam.position.set(0,1.0,4.3);oCam.lookAt(0,.88,0);
 
 // 画面サイズに合わせて、キャラがラインとボタンの上の空きに収まるようにカメラを合わせる
@@ -392,7 +421,7 @@ const inRoom=()=>mode==='host'||mode==='guest',mySlot=()=>mode==='host'?'h':'g',
 function renderPicker(el,room){
   const mine=room?picks[mySlot()]:myPick,theirs=room?picks[otSlot()]:null;
   el.innerHTML=CH.map(c=>{const m=c.id===mine,t=c.id===theirs;
-    return `<button class="card${m?' mine':''}${t?' taken':''}" data-id="${c.id}"${t?' disabled':''}><img src="${TH[c.id]||''}" alt=""><span>${c.name}</span>${m?'<i>あなた</i>':t?'<i>あいて</i>':''}</button>`}).join('');
+    return `<button class="card${m?' mine':''}${t?' taken':''}" data-id="${c.id}" title="${c.name}" aria-label="${c.name}"${t?' disabled':''}><img src="${TH[c.id]||''}" alt="${c.name}">${m?'<i>あなた</i>':t?'<i>あいて</i>':''}</button>`}).join('');
 }
 function renderPickers(){renderPicker($('pkMenu'),false);renderPicker($('pkRoom'),true)}
 for(const id of ['pkMenu','pkRoom'])$(id).addEventListener('click',e=>{const b=e.target.closest('.card');if(b&&!b.disabled)pick(b.dataset.id)});
@@ -473,7 +502,7 @@ function special(k){
   spUntil=OFS+(startBeat+SP_BEATS)*BEAT;spBeat=startBeat;spGot=0;spExtra=0;spActive=true;
   $('sp').style.display='block';spLabel();$('pads').classList.add('sp');
   send({t:'sp',u:spUntil});
-  confettiBurst();
+  conf.burst();
   if(cheerBuf){try{cheerSrc&&cheerSrc.stop()}catch(_){}
     cheerGain=actx.createGain();cheerGain.gain.value=.9;cheerGain.connect(actx.destination);
     cheerSrc=actx.createBufferSource();cheerSrc.buffer=cheerBuf;cheerSrc.connect(cheerGain);cheerSrc.start()}
@@ -494,7 +523,7 @@ addEventListener('keydown',e=>{
 for(const [id,k] of [['up','U'],['lo','L']])$(id).addEventListener('pointerdown',e=>{e.preventDefault();press(k)});
 
 // ---- 開始と終了 ----
-function scr(id){for(const s of document.querySelectorAll('.scr'))s.classList.toggle('on',s.id===id);$('cover').style.display=id?'grid':'none'}
+function scr(id){for(const s of document.querySelectorAll('.scr'))s.classList.toggle('on',s.id===id);$('cover').style.display=id?'flex':'none'}
 // 指定した時刻（自分の時計でのミリ秒）ちょうどに曲を鳴らす
 function startAt(wall,seed){
   score=0;combo=0;pfRun=0;spUntil=-1;spExtra=0;hit.U=hit.L=-1;marks.length=0;shuffleLanes(seed);hud();
@@ -511,6 +540,7 @@ function startAt(wall,seed){
 function finish(){
   playing=false;if(spActive)endSpecial();
   ended=true;document.body.classList.add('ended');resize();
+  opp.spUntil=-1;$('oppSp').style.display='none';oppHud();
   send({t:'end',sc:score});myFinal=score;
   // 歓声
   if(cheerBuf){try{const g=actx.createGain();g.gain.value=.9;g.connect(actx.destination);const c=actx.createBufferSource();c.buffer=cheerBuf;c.connect(g);c.start()}catch(_){}}
@@ -524,7 +554,8 @@ function resolve(force){
   if(resolved||myFinal==null)return;resolved=true;
   const b=opp.final!=null?opp.final:opp.score,out=force||(myFinal>b?'win':myFinal<b?'lose':'draw');
   me.emote=out==='lose'?'sad':'joy';if(op)op.emote=out==='win'?'sad':'joy';
-  if(out!=='lose'){confettiBurst();cfKeep=clock.elapsedTime+4.5}
+  if(out!=='lose'){conf.burst();cfKeep=clock.elapsedTime+4.5}
+  if(mode!=='solo'&&out!=='win'){oConf.burst();oConf.keepUntil=clock.elapsedTime+4.5} // 相手が勝ち・引き分けなら小窓にも紙吹雪
   const e=$('endB');e.className='big'+(out==='lose'?' lose':'');
   e.textContent=mode==='solo'?'FINISH!':out==='win'?'YOU WIN!':out==='lose'?'YOU LOSE…':'DRAW';
   setTimeout(showResult,5000);
@@ -539,6 +570,9 @@ function showResult(){
   else{const a=myFinal,b=opp.final!=null?opp.final:opp.score;$('resTitle').textContent=a>b?'YOU WIN!':a<b?'YOU LOSE…':'DRAW';$('resMsg').textContent=conn&&conn.open?'':'あいてとの接続が切れました';}
   $('again').textContent=mode==='guest'?'ホストの再開を待つ':'もう一度';$('again').disabled=mode==='guest';
 }
+$('helpBtn').onclick=()=>$('help').classList.add('on');
+$('helpClose').onclick=()=>$('help').classList.remove('on');
+$('help').addEventListener('click',e=>{if(e.target.id==='help')$('help').classList.remove('on')});
 const CD_MS=3050; // カウントダウン3秒
 $('solo').onclick=async()=>{await initAudio();mode='solo';startAt(now()+CD_MS,Math.random()*2**32)};
 $('again').onclick=async()=>{await initAudio();if(mode==='solo')startAt(now()+CD_MS,Math.random()*2**32);else if(mode==='host')hostStart()};
@@ -565,7 +599,7 @@ function onMsg(m,fromHost){
       if(m.ok){op.move(m.k,1);op.hold=BEAT*1.5;oppJudge(m.x?'BONUS':m.pf?'PERFECT':'GOOD',m.pf?'#ffd23f':'#4fe3c1')}
       else{op.move(m.k);op.hold=0;oppJudge('MISS','#ff9fb5')}
       oppHud();break;
-    case 'sp':opp.spUntil=m.u;opp.spBeat=Math.ceil((m.u-OFS)/BEAT)-SP_BEATS;$('oppSp').style.display='block';break;
+    case 'sp':oConf.burst();opp.spUntil=m.u;opp.spBeat=Math.ceil((m.u-OFS)/BEAT)-SP_BEATS;$('oppSp').style.display='block';break;
     case 'end':opp.final=m.sc;opp.score=m.sc;oppHud();if(!playing&&myFinal!=null)resolve(null);break;
   }
 }
@@ -650,13 +684,13 @@ function loop(){
   const sp=inSp();
   if(me){me.update(dt,t,sp);}
   const showOpp=mode!=='solo'&&$('opp').style.display!=='none';
-  if(op&&showOpp)op.update(dt,t,oppSp());
+  if(op&&showOpp){op.update(dt,t,oppSp());oConf.update(dt,clock.elapsedTime,oppSp()||clock.elapsedTime<oConf.keepUntil)}
   const ph=t>-99?(((t-OFS)/BEAT)%1+1)%1:0,pulse=t>-99?Math.exp(-ph*6):0;
   ring.material.opacity=pulse*.9;ring.scale.setScalar(1+(1-pulse)*.15);
   key.intensity=50+pulse*40;
   pillars.forEach((p,i)=>{p.scale.y=.6+pulse*.5+(sp?Math.sin(t*8+i)*.3:0)});
   scene.rotation.y=sp?Math.sin(t*1.5)*.25:scene.rotation.y*.95;
-  confettiUpdate(dt,clock.elapsedTime,sp||clock.elapsedTime<cfKeep);
+  conf.update(dt,clock.elapsedTime,sp||clock.elapsedTime<cfKeep);
   drawLane(g2,L.width,L.height,t,spStart(),spUntil,marks,true);
   if(camT.init&&(Math.abs(camT.cf-camT.fov)>.01||Math.abs(camT.co-camT.off)>.5)){const k=Math.min(1,dt*2.5);camT.cf+=(camT.fov-camT.cf)*k;camT.co+=(camT.off-camT.co)*k;
     cam.fov=camT.cf;cam.setViewOffset(innerWidth,innerHeight,0,camT.co,innerWidth,innerHeight);cam.updateProjectionMatrix()}
