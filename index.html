@@ -35,8 +35,10 @@ h1,.big{font-family:"Dela Gothic One","M PLUS 1p",sans-serif;font-weight:400}
 #count{position:fixed;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:clamp(130px,34vw,280px);line-height:1;color:var(--sun);pointer-events:none;display:none;z-index:4;text-shadow:0 8px 0 var(--hot),0 0 40px #0008}
 #count.pop{animation:cpop .9s ease-out}
 @keyframes cpop{0%{transform:translateY(-50%) scale(1.6);opacity:0}25%{transform:translateY(-50%) scale(1);opacity:1}80%{opacity:1}100%{transform:translateY(-50%) scale(.9);opacity:.2}}
-#endB{position:fixed;left:0;right:0;top:16%;text-align:center;font-size:clamp(44px,11vw,96px);line-height:1.05;color:var(--sun);pointer-events:none;display:none;z-index:4;text-shadow:0 5px 0 var(--hot),0 0 30px #0009}
+#endB{position:fixed;left:0;right:0;bottom:9%;text-align:center;font-size:clamp(44px,11vw,96px);line-height:1.05;color:var(--sun);pointer-events:none;display:none;z-index:4;text-shadow:0 5px 0 var(--hot),0 0 30px #0009}
 #endB.lose{color:#9fb7ff;text-shadow:0 5px 0 #3b3f8f,0 0 30px #0009}
+#lane,#pads,#ofs{transition:opacity .5s}
+.ended #lane,.ended #pads,.ended #ofs{opacity:0;pointer-events:none}
 #cover.res{background:linear-gradient(#24082f00 25%,#24082fdd 60%);place-items:end center;padding-bottom:5vh}
 #pads{position:fixed;left:0;right:0;bottom:12px;height:var(--padH);display:flex;gap:12px;padding:0 14px;justify-content:center;touch-action:none}
 #pads button{flex:1;max-width:320px;height:100%;border-radius:20px;border:0;font:inherit;font-weight:800;font-size:18px;color:#24082f;cursor:pointer;box-shadow:0 6px 0 #0006;transition:transform .05s;touch-action:none}
@@ -205,13 +207,15 @@ const oFloor=new THREE.Mesh(new THREE.CircleGeometry(1.6,48),new THREE.MeshBasic
 const oCam=new THREE.PerspectiveCamera(32,1,.1,30);oCam.position.set(0,1.0,4.3);oCam.lookAt(0,.88,0);
 
 // 画面サイズに合わせて、キャラがラインとボタンの上の空きに収まるようにカメラを合わせる
+const camT={};let ended=false; // 終了後はUIを消してキャラに寄る
 function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);
   const cs=getComputedStyle(document.documentElement),padH=parseFloat(cs.getPropertyValue('--padH'))||$('pads').offsetHeight,laneH=$('lane').offsetHeight;
-  const used=12+padH+24+laneH, free=Math.max(h*.3,h-used-60), D=5;
+  const used=ended?h*.2:12+padH+24+laneH, free=Math.max(h*.3,h-used-60), D=5;
   const visM=2.0*h/free; // 画面全体の高さに映る長さ(m)
   cam.fov=THREE.MathUtils.radToDeg(2*Math.atan(visM/2/D));cam.aspect=w/h;
   cam.position.set(0,.95,D);cam.lookAt(0,.85,0);
-  cam.setViewOffset(w,h,0,(h-free)/2-30,w,h);cam.updateProjectionMatrix();
+  camT.fov=cam.fov;camT.off=(h-free)/2-30;if(!camT.init){camT.init=1;camT.cf=camT.fov;camT.co=camT.off}
+  cam.fov=camT.cf;cam.setViewOffset(w,h,0,camT.co,w,h);cam.updateProjectionMatrix();
   const L=$('lane');L.width=w*devicePixelRatio;L.height=laneH*devicePixelRatio;
   const OL=$('oppLane');OL.width=OL.offsetWidth*devicePixelRatio;OL.height=46*devicePixelRatio;}
 addEventListener('resize',resize);
@@ -339,6 +343,8 @@ function makeDancer(gm,sc,shadow){
     if(D.emote==='joy'){spOn=true;emT-=dt;if(emT<=0){emT=BEAT;emK++;
       D.move('U',0,emK%2?0:5,emK%4>1);D.move('L',0,emK%2?0:1,emK%4>1)}}
     if(D.emote==='sad')D.hold=0;
+    // 喜び：毎拍ぴょんと跳ねる（マネキンの根元を上げると男の子たちも一緒に上がる）
+    const jy=D.emote==='joy'?Math.sin(((clk%BEAT)/BEAT)*Math.PI)*.26:0;m.position.y+=(jy-m.position.y)*Math.min(1,dt*20);
     D.hold-=dt;const tgt=(spOn||D.hold>0)?1:0;dw+=(tgt-dw)*Math.min(1,dt*12);
     dance.setEffectiveWeight(dw);idle.setEffectiveWeight(1-dw);
     if(t>-99)dance.time=((((t-OFS)/(BEAT*2))%1+1)%1)*danceDur; // 曲の2拍で1周
@@ -496,6 +502,7 @@ function startAt(wall,seed){
   try{src&&(src.onended=null,src.stop())}catch(_){}
   src=actx.createBufferSource();src.buffer=buf;src.connect(actx.destination);
   t0=actx.currentTime+Math.max(.05,(wall-now())/1000);src.start(t0);playing=true;scr(null);
+  ended=false;document.body.classList.remove('ended');resize();
   me.emote=null;if(op)op.emote=null;resolved=false;$('endB').style.display='none';$('cover').classList.remove('res');lastCd=null;
   $('ofs').textContent=offset?`判定補正 ${Math.round(offset*1000)}ms`:'';
   resetOpp();
@@ -503,6 +510,7 @@ function startAt(wall,seed){
 }
 function finish(){
   playing=false;if(spActive)endSpecial();
+  ended=true;document.body.classList.add('ended');resize();
   send({t:'end',sc:score});myFinal=score;
   // 歓声
   if(cheerBuf){try{const g=actx.createGain();g.gain.value=.9;g.connect(actx.destination);const c=actx.createBufferSource();c.buffer=cheerBuf;c.connect(g);c.start()}catch(_){}}
@@ -519,7 +527,7 @@ function resolve(force){
   if(out!=='lose'){confettiBurst();cfKeep=clock.elapsedTime+4.5}
   const e=$('endB');e.className='big'+(out==='lose'?' lose':'');
   e.textContent=mode==='solo'?'FINISH!':out==='win'?'YOU WIN!':out==='lose'?'YOU LOSE…':'DRAW';
-  setTimeout(showResult,3500);
+  setTimeout(showResult,5000);
 }
 function showResult(){
   $('endB').style.display='none';
@@ -534,7 +542,7 @@ function showResult(){
 const CD_MS=3050; // カウントダウン3秒
 $('solo').onclick=async()=>{await initAudio();mode='solo';startAt(now()+CD_MS,Math.random()*2**32)};
 $('again').onclick=async()=>{await initAudio();if(mode==='solo')startAt(now()+CD_MS,Math.random()*2**32);else if(mode==='host')hostStart()};
-$('toMenu').onclick=()=>{leaveRoom();scr('sMenu')};
+$('toMenu').onclick=()=>{leaveRoom();ended=false;document.body.classList.remove('ended');resize();me.emote=null;if(op)op.emote=null;scr('sMenu')};
 
 // ---- 対戦（PeerJS・2人）----
 let peer=null,conn=null,clockOff=0,guestReady=false;
@@ -650,6 +658,8 @@ function loop(){
   scene.rotation.y=sp?Math.sin(t*1.5)*.25:scene.rotation.y*.95;
   confettiUpdate(dt,clock.elapsedTime,sp||clock.elapsedTime<cfKeep);
   drawLane(g2,L.width,L.height,t,spStart(),spUntil,marks,true);
+  if(camT.init&&(Math.abs(camT.cf-camT.fov)>.01||Math.abs(camT.co-camT.off)>.5)){const k=Math.min(1,dt*2.5);camT.cf+=(camT.fov-camT.cf)*k;camT.co+=(camT.off-camT.co)*k;
+    cam.fov=camT.cf;cam.setViewOffset(innerWidth,innerHeight,0,camT.co,innerWidth,innerHeight);cam.updateProjectionMatrix()}
   R.setScissorTest(false);R.setViewport(0,0,innerWidth,innerHeight);R.render(scene,cam);
   if(showOpp){
     drawLane(g3,OL.width,OL.height,t,opp.spUntil-SP_BEATS*BEAT,opp.spUntil,opp.marks,false);
