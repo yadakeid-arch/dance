@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>リズムダンス</title>
+<meta name="claude:search" content="ブラウザで遊ぶリズムゲーム。音楽に合わせて上半身ボタン(A)と下半身ボタン(Z)を押すと、3Dキャラクターが踊る。上下2本のラインに流れるボールに合わせて押し、PERFECT5連続でスペシャルダンス。ルームコードで2人対戦ができ、相手の画面も小さく表示される。音ゲー、ダンスゲーム。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+1p:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#24082f;--ink:#fff4f8;--hot:#ff4f79;--sun:#ffd23f;--mint:#4fe3c1;--padH:88px;--laneH:140px}
+.touch{--padH:clamp(120px,24vh,210px);--laneH:124px}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.5 "M PLUS 1p",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;overscroll-behavior:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+h1,.big{font-family:"Dela Gothic One","M PLUS 1p",sans-serif;font-weight:400}
+</style>
+</head>
+<body>
+<style>
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+#lane{position:fixed;left:0;right:0;bottom:calc(var(--padH) + 24px);height:var(--laneH);width:100%;pointer-events:none}
+#hud{position:fixed;top:10px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;text-shadow:0 2px 8px #0008}
+#hud .lbl{font-size:13px;opacity:.8}
+#score{font-size:36px;line-height:1.05}
+#combo{font-size:28px;line-height:1.05;text-align:right}
+#dots{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
+#dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--sun)}
+#dots i.on{background:var(--sun)}
+#judge{position:fixed;left:50%;top:20%;transform:translateX(-50%);font-size:40px;pointer-events:none;opacity:0;text-shadow:0 3px 12px #000a;white-space:nowrap}
+#judge.show{animation:pop .45s ease-out forwards}
+@keyframes pop{0%{opacity:1;transform:translateX(-50%) scale(1.35)}70%{opacity:1;transform:translateX(-50%) scale(1)}100%{opacity:0;transform:translateX(-50%) scale(1)}}
+#sp{position:fixed;left:0;right:0;top:30%;text-align:center;font-size:clamp(30px,8vw,64px);color:var(--sun);pointer-events:none;display:none;text-shadow:0 0 24px var(--hot),0 3px 0 #000}
+#sp small{display:block;font-size:20px;color:var(--ink)}
+#count{position:fixed;left:0;right:0;top:12%;text-align:center;font-size:96px;color:var(--sun);pointer-events:none;display:none;text-shadow:0 4px 0 var(--hot)}
+#pads{position:fixed;left:0;right:0;bottom:12px;height:var(--padH);display:flex;gap:12px;padding:0 14px;justify-content:center;touch-action:none}
+#pads button{flex:1;max-width:320px;height:100%;border-radius:20px;border:0;font:inherit;font-weight:800;font-size:18px;color:#24082f;cursor:pointer;box-shadow:0 6px 0 #0006;transition:transform .05s;touch-action:none}
+#pads button b{display:block;font-family:"Dela Gothic One";font-weight:400;font-size:28px;line-height:1}
+.touch #pads button{max-width:none;font-size:24px}
+.touch #pads button b{font-size:44px}
+.touch .key,.touch #pads .key{display:none}
+.touch #hud .lbl small{display:none}
+#up{background:var(--hot)}#lo{background:var(--mint)}
+#pads button.press{transform:translateY(5px);box-shadow:0 1px 0 #0006}
+#pads.sp button{background:var(--sun)}
+#ofs{position:fixed;right:14px;bottom:calc(var(--padH) + var(--laneH) + 30px);font-size:13px;opacity:.7;pointer-events:none}
+/* 対戦相手の小窓 */
+#opp{position:fixed;left:12px;top:72px;width:clamp(128px,30vw,230px);display:none;border-radius:14px;overflow:hidden;background:#0007;box-shadow:0 0 0 2px #fff3;pointer-events:none}
+#opp header{display:flex;justify-content:space-between;align-items:baseline;padding:4px 8px;font-size:12px;font-weight:800;background:#0006}
+#opp header b{font-family:"Dela Gothic One";font-weight:400;font-size:18px}
+#oppView{aspect-ratio:1/1;width:100%;position:relative}
+#oppJudge{position:absolute;left:0;right:0;top:6px;text-align:center;font-size:15px;font-weight:800;opacity:0;text-shadow:0 2px 6px #000}
+#oppJudge.show{animation:fade .5s ease-out forwards}
+@keyframes fade{0%{opacity:1}70%{opacity:1}100%{opacity:0}}
+#oppSp{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-family:"Dela Gothic One";color:var(--sun);font-size:14px;display:none;text-shadow:0 0 8px var(--hot)}
+#oppDots{display:flex;gap:3px;justify-content:center;padding:3px 0 0}
+#oppDots i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--sun)}
+#oppDots i.on{background:var(--sun)}
+#oppLane{display:block;width:100%;height:46px}
+#oppSt{font-size:11px;text-align:center;padding:2px 4px 4px;opacity:.8}
+/* メニュー */
+#cover{position:fixed;inset:0;display:grid;place-items:center;background:#24082fe8;z-index:5;text-align:center;padding:20px;overflow:auto}
+#cover h1{font-size:clamp(40px,9vw,72px);line-height:1.05;margin:0 0 8px;color:var(--sun);text-shadow:0 4px 0 var(--hot)}
+#cover p{max-width:34em;margin:8px auto}
+.scr{display:none}.scr.on{display:block}
+.btn{margin:8px 6px 0;font:inherit;font-weight:800;font-size:18px;padding:12px 28px;border-radius:999px;border:0;background:var(--sun);color:#24082f;cursor:pointer;min-height:48px}
+.btn.sub{background:none;border:2px solid var(--ink);color:var(--ink);font-size:15px;padding:8px 18px}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,#pads button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#code{font:inherit;font-size:24px;font-weight:800;width:6.5em;text-align:center;padding:8px;border-radius:12px;border:2px solid var(--ink);background:#0004;color:var(--ink);letter-spacing:.2em}
+#roomCode{font-family:"Dela Gothic One";font-size:56px;letter-spacing:.12em;color:var(--sun);line-height:1.1}
+#roomMsg,#menuMsg{min-height:1.5em;font-weight:800}
+#resTable{margin:10px auto;border-collapse:collapse;font-size:20px}
+#resTable td{padding:4px 14px}
+#resTable td:last-child{font-family:"Dela Gothic One";text-align:right}
+kbd{font-family:inherit;background:#fff2;border-radius:6px;padding:0 8px;font-weight:800}
+.note{font-size:13px;opacity:.75}
+</style>
+<canvas id="stage"></canvas>
+<canvas id="lane"></canvas>
+<div id="hud">
+  <div><div class="lbl">SCORE</div><div id="score" class="big">0</div></div>
+  <div><div class="lbl" style="text-align:right">COMBO<small>（●＝PERFECT連続）</small></div><div id="combo" class="big">0</div><div id="dots"><i></i><i></i><i></i><i></i><i></i></div></div>
+</div>
+<div id="opp">
+  <header><span>あいて</span><b id="oppScore">0</b></header>
+  <div id="oppView"><div id="oppJudge"></div><div id="oppSp">SPECIAL!</div></div>
+  <div id="oppDots"><i></i><i></i><i></i><i></i><i></i></div>
+  <canvas id="oppLane"></canvas>
+  <div id="oppSt"></div>
+</div>
+<div id="judge" class="big"></div>
+<div id="sp" class="big">SPECIAL DANCE!<small id="spb">BONUS +0</small></div>
+<div id="count" class="big"></div>
+<div id="ofs"></div>
+<div id="pads"><button id="up"><b class="key">A</b>上半身</button><button id="lo"><b class="key">Z</b>下半身</button></div>
+<div id="cover"><div>
+  <div id="sMenu" class="scr on">
+    <h1>リズムダンス</h1>
+    <p>流れてくるボールに合わせて、上のラインは<span class="key"> <kbd>A</kbd> </span>上半身、下のラインは<span class="key"> <kbd>Z</kbd> </span>下半身。<br>PERFECTを5回続けるとスペシャルダンス！ スペシャル中の黄色いボールを決めるとさらにボーナス。</p>
+    <p class="note key">ずれを感じたら ← → キーで判定タイミングを補正（10ms単位）</p>
+    <div id="menuMsg">読み込み中…</div>
+    <button class="btn" id="solo" disabled>ひとりで遊ぶ</button>
+    <button class="btn" id="host" disabled>ルームを作る</button><br>
+    <input id="code" inputmode="numeric" maxlength="4" placeholder="0000" aria-label="ルームコード">
+    <button class="btn" id="join" disabled>ルームに入る</button><br>
+    <button class="btn sub" id="chr">キャラ：男の子（切り替え）</button>
+  </div>
+  <div id="sRoom" class="scr">
+    <h1 style="font-size:36px">対戦ルーム</h1>
+    <div class="note">ルームコード</div>
+    <div id="roomCode">----</div>
+    <div id="roomMsg"></div>
+    <button class="btn" id="vsGo" disabled>対戦スタート</button>
+    <button class="btn sub" id="leave">もどる</button>
+  </div>
+  <div id="sRes" class="scr">
+    <h1 id="resTitle">SCORE</h1>
+    <table id="resTable"></table>
+    <div id="resMsg" class="note"></div>
+    <button class="btn" id="again">もう一度</button>
+    <button class="btn sub" id="toMenu">メニューへ</button>
+  </div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+/*AS*/const AS={model:'assets/model.glb',kid:'assets/kid.glb',song:'assets/song.mp3',cheer:'assets/cheer.mp3'};
+
+// ---- 曲のリズム：バスドラム・シンバルのアタック位置に合わせた拍グリッド（97BPM）----
+const BEAT=0.618544, OFS=7.448, HALF=BEAT/2, REF_T=9.93306;
+let AL=0; // ブラウザのデコード差を実行時に補正
+const PERFECT=0.06, GOOD=0.11, COMBO_N=5, SP_BEATS=8, SP_BONUS=300, SPX_PF=200, SPX_GD=100;
+
+const $=id=>document.getElementById(id);
+const TOUCH=matchMedia('(pointer:coarse)').matches;
+if(TOUCH)document.documentElement.classList.add('touch');
+const now=()=>performance.timeOrigin+performance.now();
+
+// ---- 3D：自分のステージ ----
+const cv=$('stage');
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));
+R.shadowMap.enabled=true;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x24082f);
+scene.fog=new THREE.Fog(0x24082f,7,16);
+const cam=new THREE.PerspectiveCamera(40,1,.1,50);
+scene.add(new THREE.HemisphereLight(0xffc6e0,0x2a0a3a,1.1));
+const key=new THREE.SpotLight(0xffffff,60,20,.5,.5);key.position.set(2.5,6,4);key.castShadow=true;key.shadow.mapSize.set(1024,1024);scene.add(key);
+const rim=new THREE.PointLight(0x4fe3c1,8,10);rim.position.set(-2.5,2.5,-2);scene.add(rim);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(3.2,64),new THREE.MeshStandardMaterial({color:0x3d1450,roughness:.6}));
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const ring=new THREE.Mesh(new THREE.RingGeometry(1.4,1.55,64),new THREE.MeshBasicMaterial({color:0xffd23f,transparent:true,opacity:0}));
+ring.rotation.x=-Math.PI/2;ring.position.y=.01;scene.add(ring);
+const pillars=[];
+for(let i=0;i<10;i++){const a=-1.35+i/9*2.7,m=new THREE.Mesh(new THREE.BoxGeometry(.25,4,.25),new THREE.MeshBasicMaterial({color:i%2?0xff4f79:0x4fe3c1}));m.position.set(Math.sin(a)*6,2,-Math.cos(a)*6+1);scene.add(m);pillars.push(m)}
+// 紙吹雪（スペシャル中に舞う）
+const CN=600,cf=new THREE.InstancedMesh(new THREE.PlaneGeometry(.07,.045),new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),CN);
+cf.frustumCulled=false;scene.add(cf);
+const CCOL=[0xff4f79,0xffd23f,0x4fe3c1,0xffffff,0x7aa8ff,0xff9f40,0xc77dff],cp=[],_m=new THREE.Matrix4(),_qq=new THREE.Quaternion(),_e=new THREE.Euler(),_s=new THREE.Vector3(),_pp=new THREE.Vector3(),_col=new THREE.Color();
+for(let i=0;i<CN;i++){cp.push({x:0,y:-9,z:0,vy:0,ph:Math.random()*7,sw:.5+Math.random(),rx:Math.random()*7,ry:Math.random()*7,sr:3+Math.random()*6,on:false});cf.setColorAt(i,_col.set(CCOL[i%CCOL.length]))}
+function cfSpawn(c,top){c.x=(Math.random()-.5)*6;c.z=-1.8+Math.random()*3.4;c.y=top?3.2+Math.random()*1.2:.4+Math.random()*3.6;c.vy=.55+Math.random()*.6;c.on=true}
+function confettiBurst(){for(const c of cp)cfSpawn(c,false)}
+function confettiUpdate(dt,t,keep){
+  for(let i=0;i<CN;i++){const c=cp[i];
+    if(c.on){c.y-=c.vy*dt;c.x+=Math.sin(t*c.sw*3+c.ph)*.5*dt;c.rx+=c.sr*dt;c.ry+=c.sr*.7*dt;
+      if(c.y<0){if(keep)cfSpawn(c,true);else c.on=false}}
+    _s.setScalar(c.on?1:0);_pp.set(c.x,c.y,c.z);_qq.setFromEuler(_e.set(c.rx,c.ry,0));cf.setMatrixAt(i,_m.compose(_pp,_qq,_s))}
+  cf.instanceMatrix.needsUpdate=true;
+}
+
+// ---- 3D：対戦相手の小窓用ステージ ----
+const oScene=new THREE.Scene();oScene.background=new THREE.Color(0x30103f);
+oScene.add(new THREE.HemisphereLight(0xffd6ea,0x2a0a3a,1.6));
+const oDir=new THREE.DirectionalLight(0xffffff,1.6);oDir.position.set(2,4,4);oScene.add(oDir);
+const oFloor=new THREE.Mesh(new THREE.CircleGeometry(1.6,48),new THREE.MeshBasicMaterial({color:0x4a1a60}));oFloor.rotation.x=-Math.PI/2;oScene.add(oFloor);
+const oCam=new THREE.PerspectiveCamera(32,1,.1,30);oCam.position.set(0,.9,3.5);oCam.lookAt(0,.72,0);
+
+// 画面サイズに合わせて、キャラがラインとボタンの上の空きに収まるようにカメラを合わせる
+function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);
+  const cs=getComputedStyle(document.documentElement),padH=parseFloat(cs.getPropertyValue('--padH'))||$('pads').offsetHeight,laneH=$('lane').offsetHeight;
+  const used=12+padH+24+laneH, free=Math.max(h*.3,h-used-60), D=5;
+  const visM=1.75*h/free; // 画面全体の高さに映る長さ(m)
+  cam.fov=THREE.MathUtils.radToDeg(2*Math.atan(visM/2/D));cam.aspect=w/h;
+  cam.position.set(0,.85,D);cam.lookAt(0,.75,0);
+  cam.setViewOffset(w,h,0,(h-free)/2-30,w,h);cam.updateProjectionMatrix();
+  const L=$('lane');L.width=w*devicePixelRatio;L.height=laneH*devicePixelRatio;
+  const OL=$('oppLane');OL.width=OL.offsetWidth*devicePixelRatio;OL.height=46*devicePixelRatio;}
+addEventListener('resize',resize);
+
+// ---- 自作ダンス振り付け（ワールド軸基準で骨を回す）----
+// X=画面右(キャラの左) Y=上 Z=カメラ側(キャラの前)
+const _q=new THREE.Quaternion(),_p=new THREE.Quaternion(),_v=new THREE.Vector3(),_w=new THREE.Vector3();
+function rotW(bone,ax,ang){bone.parent.getWorldQuaternion(_p);_v.set(ax[0],ax[1],ax[2]).applyQuaternion(_p.invert());_q.setFromAxisAngle(_v,ang);bone.quaternion.premultiply(_q);bone.updateMatrixWorld(true)}
+function dropW(bone,d,sx){bone.getWorldPosition(_w);_w.y-=d;_w.x+=sx||0;bone.position.copy(bone.parent.worldToLocal(_w));bone.updateMatrixWorld(true)}
+const X=[1,0,0],Y=[0,1,0],Z=[0,0,1];
+const squat=(a,d)=>[['pelvis','drop',d],['thigh_l',X,-a],['thigh_r',X,-a],['calf_l',X,2*a],['calf_r',X,2*a],['foot_l',X,-a],['foot_r',X,-a]];
+// 各ムーブ：ピーク時のポーズ（[骨,軸,角度]）。kind:'pulse'は行って戻る、'hit'は素早く決めて戻る
+const UPPER=[
+ {name:'バンザイ',pose:[['upperarm_l',Z,2.5],['upperarm_r',Z,-2.5],['lowerarm_l',Z,.3],['lowerarm_r',Z,-.3],['spine_03',X,-.15],['Head',X,-.25]]},
+ {name:'ディスコ',mirror:1,pose:[['upperarm_r',Z,-2.6],['upperarm_l',Z,.35],['upperarm_l',X,-.4],['lowerarm_l',Y,-1.2],['spine_02',Z,.18],['Head',Z,.25]]},
+ {name:'クラップ',pose:[['upperarm_l',X,-2.5],['upperarm_r',X,-2.5],['upperarm_l',Z,-.35],['upperarm_r',Z,.35],['spine_03',X,-.12],['Head',X,-.3]]},
+ {name:'ツイスト',mirror:1,pose:[['spine_01',Y,.55],['upperarm_l',Z,1.3],['upperarm_r',Z,-1.3],['lowerarm_l',Z,1.1],['lowerarm_r',Z,1.1]]},
+ {name:'パンプ',pose:[['Head',X,.45],['upperarm_l',X,-.7],['upperarm_r',X,-.7],['lowerarm_l',X,-1.5],['lowerarm_r',X,-1.5],['spine_03',X,.2]]},
+ {name:'ウェーブ',mirror:1,pose:[['upperarm_l',Z,1.5],['upperarm_r',Z,-1.5],['lowerarm_l',Z,.7],['lowerarm_r',Z,.7],['hand_l',Z,.6],['hand_r',Z,.6],['spine_02',Z,-.2],['Head',Z,-.2]]},
+];
+const LOWER=[
+ {name:'スクワット',pose:squat(.8,.25)},
+ {name:'ステップ',mirror:1,pose:[['thigh_l',Z,.45],['calf_l',X,.25],['foot_l',Z,-.3],['pelvis','drop',.04,-.05],['pelvis',Z,-.1],['spine_01',Z,.1]]},
+ {name:'キック',mirror:1,pose:[['thigh_l',X,-1.25],['foot_l',X,.4],['thigh_r',X,-.15],['calf_r',X,.3],['foot_r',X,-.15],['pelvis','drop',.03]]},
+ {name:'ヒップ',mirror:1,pose:[['pelvis',Z,.4],['spine_01',Z,-.5],['thigh_l',Z,-.4],['thigh_r',Z,-.4],['pelvis','drop',.05,.12]]},
+ {name:'ニーアップ',mirror:1,pose:[['thigh_l',X,-1.35],['calf_l',X,1.6],['foot_l',X,.3],['thigh_r',X,-.2],['calf_r',X,.4],['foot_r',X,-.2],['pelvis','drop',.04]]},
+ {name:'ひざパタ',pose:[...squat(.5,.11),['thigh_l',Y,-.6],['thigh_r',Y,.6],['calf_l',Z,.15],['calf_r',Z,-.15]]},
+];
+// 骨の親から順に適用するための並び
+const ORDER=['pelvis','spine_01','spine_02','spine_03','clavicle_l','clavicle_r','neck_01','Head','upperarm_l','upperarm_r','lowerarm_l','lowerarm_r','hand_l','hand_r','thigh_l','thigh_r','calf_l','calf_r','foot_l','foot_r'];
+const mirB=b=>b.replace(/_l$/,'_#').replace(/_r$/,'_l').replace(/_#$/,'_r');
+function applyPose(bones,pose,w,mir){
+  const items=pose.map(p=>mir?[mirB(p[0]),p[1],p[1]==='drop'?p[2]:(p[1]===X?p[2]:-p[2]),p[3]?-p[3]:p[3]]:p);
+  items.sort((a,b)=>ORDER.indexOf(a[0])-ORDER.indexOf(b[0]));
+  for(const [b,ax,ang,sx] of items){const bone=bones[b];if(!bone)continue;
+    if(ax==='drop')dropW(bone,ang*w,(sx||0)*w);else rotW(bone,ax,ang*w)}
+}
+
+
+const RT_MAP=[['pelvis','Hips'],['spine_01','Spine'],['spine_02','Spine1'],['spine_03','Spine2'],['neck_01','Neck'],['Head','Head'],
+ ['clavicle_l','LeftShoulder'],['upperarm_l','LeftArm'],['lowerarm_l','LeftForeArm'],['hand_l','LeftHand'],
+ ['clavicle_r','RightShoulder'],['upperarm_r','RightArm'],['lowerarm_r','RightForeArm'],['hand_r','RightHand'],
+ ['thigh_l','LeftUpLeg'],['calf_l','LeftLeg'],['foot_l','LeftFoot'],['ball_l','LeftToeBase'],
+ ['thigh_r','RightUpLeg'],['calf_r','RightLeg'],['foot_r','RightFoot'],['ball_r','RightToeBase']];
+const RT_CHILD={pelvis:['spine_01','Spine'],spine_01:['spine_02','Spine1'],spine_02:['spine_03','Spine2'],spine_03:['neck_01','Neck'],neck_01:['Head','Head'],
+ clavicle_l:['upperarm_l','LeftArm'],upperarm_l:['lowerarm_l','LeftForeArm'],lowerarm_l:['hand_l','LeftHand'],hand_l:['middle_01_l','LeftHandMiddle1'],
+ clavicle_r:['upperarm_r','RightArm'],upperarm_r:['lowerarm_r','RightForeArm'],lowerarm_r:['hand_r','RightHand'],hand_r:['middle_01_r','RightHandMiddle1'],
+ thigh_l:['calf_l','LeftLeg'],calf_l:['foot_l','LeftFoot'],foot_l:['ball_l','LeftToeBase'],
+ thigh_r:['calf_r','RightLeg'],calf_r:['foot_r','RightFoot'],foot_r:['ball_r','RightToeBase']};
+const RT_INH={Head:'neck_01',ball_l:'foot_l',ball_r:'foot_r'};
+function makeRetarget(srcRoot,dstRoot){
+  const S={},T={};srcRoot.traverse(o=>{if(o.isBone)S[o.name]=o});
+  let pre='';dstRoot.traverse(o=>{if(o.isBone&&/Hips$/.test(o.name)&&!pre)pre=o.name.slice(0,-4)});
+  dstRoot.traverse(o=>{if(o.isBone)T[o.name.startsWith(pre)?o.name.slice(pre.length):o.name]=o});
+  srcRoot.updateMatrixWorld(true);dstRoot.updateMatrixWorld(true);
+  const wq=o=>o.getWorldQuaternion(new THREE.Quaternion()),wp=o=>o.getWorldPosition(new THREE.Vector3());
+  const A={},list=[];
+  for(const [s,t] of RT_MAP){if(!S[s]||!T[t])continue;
+    const c=RT_CHILD[s];
+    if(c&&S[c[0]]&&T[c[1]]){const dS=wp(S[c[0]]).sub(wp(S[s])).normalize(),dT=wp(T[c[1]]).sub(wp(T[t])).normalize();A[s]=new THREE.Quaternion().setFromUnitVectors(dT,dS)}
+    else A[s]=A[RT_INH[s]]||new THREE.Quaternion();
+    list.push({s:S[s],t:T[t],sInv:wq(S[s]).invert(),K:A[s].clone().multiply(wq(T[t]))});
+  }
+  const hipS0=wp(S.pelvis),hipT0=wp(T.Hips),ratio=hipT0.y/Math.max(hipS0.y,1e-4);
+  const q=new THREE.Quaternion(),p=new THREE.Quaternion(),v=new THREE.Vector3();
+  return function(){
+    srcRoot.updateMatrixWorld(true);
+    for(const b of list){
+      b.s.getWorldQuaternion(q);q.multiply(b.sInv).multiply(b.K);       // 目標のワールド回転
+      b.t.parent.getWorldQuaternion(p);b.t.quaternion.copy(p.invert().multiply(q));
+      if(b.t===T.Hips){wp(S.pelvis).sub(hipS0).multiplyScalar(ratio);v.copy(hipT0).add(wp(S.pelvis).sub(hipS0).multiplyScalar(ratio));b.t.position.copy(b.t.parent.worldToLocal(v))}
+      b.t.updateMatrixWorld(true);
+    }
+  };
+}
+
+
+
+// ---- 踊り手（マネキン＋男の子）。自分用と相手用に2体つくる ----
+function makeDancer(gm,gk,sc,shadow){
+  const m=SkeletonUtils.clone(gm.scene),kid=SkeletonUtils.clone(gk.scene);
+  const mm=[];m.traverse(o=>{if(o.isMesh){o.castShadow=shadow;mm.push(o)}});
+  const bb=new THREE.Box3().setFromObject(kid);kid.scale.setScalar(1.5/(bb.max.y-bb.min.y));
+  kid.traverse(o=>{if(o.isMesh){o.castShadow=shadow;o.frustumCulled=false}});
+  sc.add(m);sc.add(kid);
+  const bones={};m.traverse(o=>{if(o.isBone)bones[o.name]=o});
+  const mixer=new THREE.AnimationMixer(m),C=n=>gm.animations.find(a=>a.name===n);
+  const idle=mixer.clipAction(C('Idle_Loop'));idle.play();
+  const danceDur=C('Dance_Loop').duration,dance=mixer.clipAction(C('Dance_Loop'));dance.timeScale=danceDur/(BEAT*2);dance.play();dance.setEffectiveWeight(0);
+  const rt=makeRetarget(m,kid);
+  const layers={U:{list:UPPER,i:0,act:[]},L:{list:LOWER,i:0,act:[]}};
+  let dw=0,useKid=true;const D={hold:0};
+  D.setChar=k=>{useKid=k;kid.visible=k;mm.forEach(o=>o.visible=!k)};
+  D.reset=()=>{layers.U.i=layers.L.i=0;D.hold=0};
+  // 当たり(rand=1)はスペシャル系のノリノリな技をランダムに、ハズレは同じ技を左右1回ずつ順番に
+  D.move=(key,rand)=>{const ly=layers[key],k=rand?Math.floor(Math.random()*ly.list.length*2):ly.i++;
+    const mv=ly.list[Math.floor(k/2)%ly.list.length];
+    for(const a of ly.act)if(a.rel==null)a.rel=a.w;
+    ly.act.push({m:mv,mir:k%2===1&&mv.mirror,t:0,D:BEAT,w:0,rel:null,rt:0})};
+  D.update=(dt,t,spOn)=>{
+    D.hold-=dt;const tgt=(spOn||D.hold>0)?1:0;dw+=(tgt-dw)*Math.min(1,dt*12);
+    dance.setEffectiveWeight(dw);idle.setEffectiveWeight(1-dw);
+    if(t>-99)dance.time=((((t-OFS)/(BEAT*2))%1+1)%1)*danceDur; // 曲の2拍で1周
+    mixer.update(dt);
+    for(const ly of Object.values(layers)){
+      for(const a of ly.act){a.t+=dt;
+        if(a.rel!=null){a.rt+=dt;a.w=a.rel*(1-ease(a.rt/.1))}
+        else{const u=a.t/a.D;a.w=u<.18?ease(u/.18):u<.5?1:1-ease((u-.5)/.5)}
+        if(a.w>0.001)applyPose(bones,a.m.pose,a.w,a.mir)}
+      ly.act=ly.act.filter(a=>a.rel!=null?a.rt<.1:a.t<a.D)}
+    if(useKid)rt();
+  };
+  return D;
+}
+const ease=x=>x<0?0:x>1?1:x*x*(3-2*x);
+
+// ---- 素材の読み込み ----
+async function getBin(k){
+  const el=document.getElementById('b64_'+k);
+  const dec=t=>{const b=atob(t.trim()),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u.buffer};
+  if(el)return dec(el.textContent);
+  const r=await fetch(AS[k]);if(!r.ok)throw new Error(AS[k]);
+  return AS[k].endsWith('.txt')?dec(await r.text()):r.arrayBuffer();
+}
+const loader=new GLTFLoader(),parseG=ab=>new Promise((ok,ng)=>loader.parse(ab,'',ok,ng));
+let loaded=0;const tick=p=>p.then(v=>{loaded++;$('menuMsg').textContent=loaded<4?`読み込み中… ${loaded}/4`:'';return v});
+const P=Promise.all([tick(getBin('model').then(parseG)),tick(getBin('kid').then(parseG)),tick(getBin('song')),tick(getBin('cheer').catch(()=>null))]);
+
+let me,op,songAB,cheerAB,useKid=true;
+P.then(([gm,gk,sab,cab])=>{
+  me=makeDancer(gm,gk,scene,true);op=makeDancer(gm,gk,oScene,false);
+  songAB=sab;cheerAB=cab;setChar(useKid);
+  for(const b of ['solo','host','join'])$(b).disabled=false;
+  $('menuMsg').textContent='';resize();
+}).catch(e=>{$('menuMsg').textContent='読み込みに失敗しました';console.error(e)});
+function setChar(k){useKid=k;if(me)me.setChar(k);$('chr').textContent=k?'キャラ：男の子（切り替え）':'キャラ：マネキン（切り替え）';send({t:'ch',v:k})}
+$('chr').onclick=()=>setChar(!useKid);
+
+// ---- 音 ----
+let actx,buf,cheerBuf,cheerSrc,cheerGain,src,t0=0;
+async function initAudio(){ // 必ずボタンを押した瞬間に呼ぶ（スマホの再生許可のため）
+  if(!actx){actx=new (window.AudioContext||window.webkitAudioContext)();
+    const p=actx.resume();
+    buf=await actx.decodeAudioData(songAB.slice(0));
+    try{if(cheerAB)cheerBuf=await actx.decodeAudioData(cheerAB.slice(0))}catch(_){}
+    const c=buf.getChannelData(0);let mx=0;for(let i=0;i<c.length;i++){const v=Math.abs(c[i]);if(v>mx)mx=v}
+    const th=mx*.27;for(let i=0;i<c.length;i++)if(Math.abs(c[i])>th){const d=i/buf.sampleRate-REF_T;if(Math.abs(d)<.12)AL=d;break}
+    await p;
+  }else await actx.resume();
+}
+
+// ---- ゲーム状態 ----
+let playing=false,score=0,combo=0,pfRun=0,spUntil=-1,spBeat=0,spGot=0,spExtra=0,spActive=false,offset=0,mode='solo';
+const hit={U:-1,L:-1},marks=[];
+try{offset=+localStorage.getItem('rd_ofs')||0}catch(e){}
+const songT=()=>actx.currentTime-t0-(actx.outputLatency||0)-(actx.baseLatency||0)-offset-AL;
+// 各拍のボールが上下どちらに出るか：プレイごとにランダム（対戦では2人とも同じ並び）
+let laneOf=[];const K0=-Math.ceil(OFS/HALF)-4;
+const laneAt=k=>laneOf[k-K0]||'U';
+function shuffleLanes(seed){let a=seed>>>0;const rnd=()=>{a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296};
+  laneOf=[];const n=Math.ceil(400/HALF);for(let i=0;i<n;i++)laneOf.push(rnd()<.5?'U':'L')}
+const spStart=()=>spUntil-SP_BEATS*BEAT;
+const inSp=()=>playing&&spActive;
+
+function judge(text,col){const j=$('judge');j.textContent=text;j.style.color=col;j.classList.remove('show');void j.offsetWidth;j.classList.add('show')}
+function hud(){$('score').textContent=score.toLocaleString();$('combo').textContent=combo;
+  [...$('dots').children].forEach((d,i)=>d.classList.toggle('on',spActive||i<pfRun))}
+
+function press(key){
+  const b=$(key==='U'?'up':'lo');b.classList.add('press');setTimeout(()=>b.classList.remove('press'),90);
+  if(!playing||!actx)return;
+  const t=songT(),k=Math.round((t-OFS)/HALF),bt=OFS+k*HALF,err=t-bt,ae=Math.abs(err);
+  const ok=ae<=GOOD&&laneAt(k)===key;   // ボールがあるラインで、ボールに重なっていれば当たり
+  if(spActive){ // スペシャル中：黄色いボールを決めると追加ボーナス（外しても減点なし）
+    if(ok&&bt>=spStart()-1e-6&&bt<spUntil&&hit[key]!==k){hit[key]=k;
+      const pf=ae<=PERFECT,bn=pf?SPX_PF:SPX_GD;score+=bn;spExtra+=bn;me.move(key,1);marks.push({t,ok:true,key});
+      judge(`+${bn}`,'#ffd23f');spLabel();hud();send({t:'p',k:key,st:t,ok:1,pf:pf?1:0,sc:score,cb:combo,pr:pfRun,x:1})}
+    return;
+  }
+  marks.push({t,ok,key});
+  if(ok){me.move(key,1);me.hold=BEAT*1.5}else{me.move(key);me.hold=0}
+  if(ok){
+    if(hit[key]===k)return; // 同じ拍の連打は無視
+    hit[key]=k;
+    const pf=ae<=PERFECT;score+=pf?100:50;combo++;pfRun=pf?pfRun+1:0;
+    judge(pf?'PERFECT':'GOOD',pf?'#ffd23f':'#4fe3c1');
+    send({t:'p',k:key,st:t,ok:1,pf:pf?1:0,sc:score,cb:combo,pr:pfRun});
+    if(pfRun>=COMBO_N)special(k);
+  }else{combo=0;pfRun=0;judge(ae<=GOOD?'ちがうライン':err<0?'はやい':'おそい','#ff9fb5');
+    send({t:'p',k:key,st:t,ok:0,sc:score,cb:combo,pr:pfRun})}
+  hud();
+}
+const spLabel=()=>$('spb').textContent=`BONUS +${(spGot*SP_BONUS+spExtra).toLocaleString()}`;
+function special(k){
+  const startBeat=Math.ceil((k*HALF)/BEAT);
+  spUntil=OFS+(startBeat+SP_BEATS)*BEAT;spBeat=startBeat;spGot=0;spExtra=0;spActive=true;
+  $('sp').style.display='block';spLabel();$('pads').classList.add('sp');
+  send({t:'sp',u:spUntil});
+  confettiBurst();
+  if(cheerBuf){try{cheerSrc&&cheerSrc.stop()}catch(_){}
+    cheerGain=actx.createGain();cheerGain.gain.value=.9;cheerGain.connect(actx.destination);
+    cheerSrc=actx.createBufferSource();cheerSrc.buffer=cheerBuf;cheerSrc.connect(cheerGain);cheerSrc.start()}
+}
+function endSpecial(){
+  spActive=false;me.hold=0;pfRun=0;
+  if(cheerGain){const n=actx.currentTime;cheerGain.gain.setValueAtTime(cheerGain.gain.value,n);cheerGain.gain.linearRampToValueAtTime(0,n+.6)}
+  $('sp').style.display='none';$('pads').classList.remove('sp');hud();
+}
+
+addEventListener('keydown',e=>{
+  if(e.repeat||e.target.tagName==='INPUT')return;
+  const k=e.key.toLowerCase();
+  if(k==='a')press('U');else if(k==='z')press('L');
+  else if(e.key==='ArrowLeft'||e.key==='ArrowRight'){offset+=e.key==='ArrowLeft'?-.01:.01;offset=Math.round(offset*100)/100;
+    $('ofs').textContent=`判定補正 ${Math.round(offset*1000)}ms`;try{localStorage.setItem('rd_ofs',offset)}catch(_){}}
+});
+for(const [id,k] of [['up','U'],['lo','L']])$(id).addEventListener('pointerdown',e=>{e.preventDefault();press(k)});
+
+// ---- 開始と終了 ----
+function scr(id){for(const s of document.querySelectorAll('.scr'))s.classList.toggle('on',s.id===id);$('cover').style.display=id?'grid':'none'}
+// 指定した時刻（自分の時計でのミリ秒）ちょうどに曲を鳴らす
+function startAt(wall,seed){
+  score=0;combo=0;pfRun=0;spUntil=-1;spExtra=0;hit.U=hit.L=-1;marks.length=0;shuffleLanes(seed);hud();
+  if(spActive)endSpecial();me.reset();
+  try{src&&(src.onended=null,src.stop())}catch(_){}
+  src=actx.createBufferSource();src.buffer=buf;src.connect(actx.destination);
+  t0=actx.currentTime+Math.max(.05,(wall-now())/1000);src.start(t0);playing=true;scr(null);
+  $('ofs').textContent=offset?`判定補正 ${Math.round(offset*1000)}ms`:'';
+  resetOpp();
+  src.onended=finish;
+}
+function finish(){
+  playing=false;if(spActive)endSpecial();
+  send({t:'end',sc:score});myFinal=score;showResult();
+}
+let myFinal=null;
+function showResult(){
+  scr('sRes');
+  const rows=[['あなた',myFinal]];
+  if(mode!=='solo')rows.push(['あいて',opp.final!=null?opp.final:opp.score]);
+  $('resTable').innerHTML=rows.map(([n,v])=>`<tr><td>${n}</td><td>${(v||0).toLocaleString()}</td></tr>`).join('');
+  if(mode==='solo'){$('resTitle').textContent=`SCORE ${myFinal.toLocaleString()}`;$('resMsg').textContent='おつかれさまでした！';}
+  else if(opp.final==null&&conn&&conn.open){$('resTitle').textContent='集計中…';$('resMsg').textContent='あいての曲が終わるのを待っています';}
+  else{const a=myFinal,b=opp.final!=null?opp.final:opp.score;$('resTitle').textContent=a>b?'YOU WIN!':a<b?'YOU LOSE…':'DRAW';$('resMsg').textContent=conn&&conn.open?'':'あいてとの接続が切れました';}
+  $('again').textContent=mode==='guest'?'ホストの再開を待つ':'もう一度';$('again').disabled=mode==='guest';
+}
+$('solo').onclick=async()=>{await initAudio();mode='solo';startAt(now()+300,Math.random()*2**32)};
+$('again').onclick=async()=>{await initAudio();if(mode==='solo')startAt(now()+300,Math.random()*2**32);else if(mode==='host')hostStart()};
+$('toMenu').onclick=()=>{leaveRoom();scr('sMenu')};
+
+// ---- 対戦（PeerJS・2人）----
+let peer=null,conn=null,clockOff=0,guestReady=false;
+const opp={score:0,combo:0,pr:0,spUntil:-1,spBeat:0,marks:[],final:null,ch:true};
+function send(m){if(conn&&conn.open)try{conn.send(m)}catch(_){}}
+function resetOpp(){Object.assign(opp,{score:0,combo:0,pr:0,spUntil:-1,spBeat:0,final:null});opp.marks.length=0;op&&op.reset();myFinal=null;
+  $('opp').style.display=mode==='solo'?'none':'block';oppHud();$('oppSt').textContent=conn&&conn.open?'':'接続が切れました';resize()}
+function oppHud(){$('oppScore').textContent=opp.score.toLocaleString();
+  [...$('oppDots').children].forEach((d,i)=>d.classList.toggle('on',oppSp()||i<opp.pr))}
+const oppSp=()=>playing&&opp.spUntil>0&&songT()<opp.spUntil;
+function oppJudge(t,c){const j=$('oppJudge');j.textContent=t;j.style.color=c;j.classList.remove('show');void j.offsetWidth;j.classList.add('show')}
+function onMsg(m,fromHost){
+  switch(m.t){
+    case 'ping':send({t:'pong',c:m.c,h:now()});break;
+    case 'rdy':guestReady=true;roomMsg('あいてが入室しました。スタートできます');$('vsGo').disabled=false;break;
+    case 'go':initAudio().then(()=>startAt(m.at-clockOff,m.seed));break;
+    case 'ch':opp.ch=m.v;op&&op.setChar(m.v);break;
+    case 'p':opp.score=m.sc;opp.combo=m.cb;opp.pr=m.pr;opp.marks.push({t:m.st,ok:!!m.ok,key:m.k});
+      if(m.ok){op.move(m.k,1);op.hold=BEAT*1.5;oppJudge(m.x?'BONUS':m.pf?'PERFECT':'GOOD',m.pf?'#ffd23f':'#4fe3c1')}
+      else{op.move(m.k);op.hold=0;oppJudge('MISS','#ff9fb5')}
+      oppHud();break;
+    case 'sp':opp.spUntil=m.u;opp.spBeat=Math.ceil((m.u-OFS)/BEAT)-SP_BEATS;$('oppSp').style.display='block';break;
+    case 'end':opp.final=m.sc;opp.score=m.sc;oppHud();if(!playing&&myFinal!=null)showResult();break;
+  }
+}
+function roomMsg(t){$('roomMsg').textContent=t}
+function noRTC(){return typeof Peer==='undefined'||typeof RTCPeerConnection==='undefined'}
+function leaveRoom(){try{conn&&conn.close()}catch(_){}try{peer&&peer.destroy()}catch(_){}conn=peer=null;guestReady=false;mode='solo'}
+function wire(c,isHost){
+  conn=c;
+  c.on('data',m=>onMsg(m,!isHost));
+  c.on('close',()=>{roomMsg('あいてとの接続が切れました');$('vsGo').disabled=true;guestReady=false;$('oppSt').textContent='接続が切れました';if(!playing&&myFinal!=null)showResult()});
+}
+$('host').onclick=async()=>{
+  await initAudio();
+  if(noRTC()){scr('sRoom');$('roomCode').textContent='----';roomMsg('このページでは対戦できません。GitHub Pages版で遊んでください');return}
+  mode='host';scr('sRoom');$('vsGo').disabled=true;roomMsg('ルームを作っています…');
+  const mk=()=>{const code=String(Math.floor(1000+Math.random()*9000));
+    peer=new Peer('rhythm-dance-'+code);
+    peer.on('open',()=>{$('roomCode').textContent=code;roomMsg('あいてにコードを伝えて、入ってもらってください')});
+    peer.on('error',e=>{if(e.type==='unavailable-id'){peer.destroy();mk()}else roomMsg('通信エラー：'+e.type+'（対戦はGitHub Pages版で遊んでください）')});
+    peer.on('connection',c=>{if(conn&&conn.open){c.on('open',()=>c.close());return}
+      c.on('open',()=>{wire(c,true);roomMsg('あいてと時計を合わせています…');send({t:'ch',v:useKid})})});
+  };mk();
+};
+$('join').onclick=async()=>{
+  const code=$('code').value.replace(/\D/g,'');if(code.length!==4){$('menuMsg').textContent='4桁のルームコードを入れてください';return}
+  await initAudio();
+  if(noRTC()){$('menuMsg').textContent='このページでは対戦できません。GitHub Pages版で遊んでください';return}
+  mode='guest';scr('sRoom');$('roomCode').textContent=code;$('vsGo').disabled=true;roomMsg('接続しています…');
+  peer=new Peer();
+  peer.on('error',e=>roomMsg(e.type==='peer-unavailable'?'ルームが見つかりません':'通信エラー：'+e.type+'（対戦はGitHub Pages版で遊んでください）'));
+  peer.on('open',()=>{const c=peer.connect('rhythm-dance-'+code,{reliable:true});
+    c.on('open',async()=>{wire(c,false);send({t:'ch',v:useKid});roomMsg('時計を合わせています…');
+      // 時計合わせ：往復の速かった回の値を採用
+      const res=[];const h=m=>{if(m.t==='pong'){const r=now();res.push({rtt:r-m.c,off:m.h-(m.c+r)/2})}};c.on('data',h);
+      for(let i=0;i<8;i++){send({t:'ping',c:now()});await new Promise(r=>setTimeout(r,120))}
+      await new Promise(r=>setTimeout(r,300));c.off('data',h);
+      res.sort((a,b)=>a.rtt-b.rtt);clockOff=res.length?res[0].off:0;
+      send({t:'rdy'});roomMsg('準備OK。ホストがスタートするのを待っています');});
+  });
+};
+function hostStart(){if(!(conn&&conn.open&&guestReady)){scr('sRoom');roomMsg('あいてがいません');return}
+  const seed=Math.floor(Math.random()*2**32),at=now()+3000;send({t:'go',seed,at});startAt(at,seed)}
+$('vsGo').onclick=async()=>{await initAudio();hostStart()};
+$('leave').onclick=()=>{leaveRoom();scr('sMenu')};
+
+// ---- 判定ライン描画（自分用と相手の小窓用）----
+const L=$('lane'),g2=L.getContext('2d'),OL=$('oppLane'),g3=OL.getContext('2d');
+function drawLane(g,W,H,t,sp0,sp1,mk,big){
+  const d=devicePixelRatio,hx=big?W*.56:W*.5,pps=(big?Math.min(innerWidth*.3,280):Math.min(W/d*.4,90))*d;
+  const rows={U:H*.27,L:H*.73},rh=H*.46;
+  g.clearRect(0,0,W,H);
+  for(const y of Object.values(rows)){g.fillStyle='#0008';g.fillRect(0,y-rh/2,W,rh)}
+  if(big){g.font=`800 ${13*d}px "M PLUS 1p",sans-serif`;g.textBaseline='middle';
+    g.fillStyle='#ff4f79';g.fillText(TOUCH?'上半身':'A 上半身',8*d,rows.U);g.fillStyle='#4fe3c1';g.fillText(TOUCH?'下半身':'Z 下半身',8*d,rows.L)}
+  if(!playing)return;
+  const rG=GOOD*pps,rP=PERFECT*pps,span=W/pps+.3,x0=big?70*d:0;
+  const k0=Math.floor((t-OFS-span)/HALF),k1=Math.ceil((t-OFS+span)/HALF);
+  for(let k=k0;k<=k1;k++){const bt=OFS+k*HALF,x=hx+(bt-t)*pps;if(x<x0)continue;
+    const ln=laneAt(k),y=rows[ln],on=k%2===0,sp=sp1>0&&bt<sp1&&bt>=sp0;
+    const col=sp?'255,210,63':ln==='U'?'255,79,121':'79,227,193';
+    g.fillStyle=`rgba(${col},${on?.4:.28})`;g.beginPath();g.arc(x,y,rG,0,7);g.fill();   // GOOD範囲＝ボール全体
+    g.fillStyle=`rgba(${col},1)`;g.beginPath();g.arc(x,y,rP,0,7);g.fill();               // PERFECT範囲＝芯
+    if(on&&big){g.fillStyle='#fff';g.beginPath();g.arc(x,y,rP*.35,0,7);g.fill()}
+  }
+  for(const m of mk){if(t-m.t>span)continue;const x=hx+(m.t-t)*pps,y=rows[m.key];g.fillStyle=m.ok?'#fff':'#ff9fb5';g.fillRect(x-1.5*d,y-rh*.42,3*d,rh*.84)}
+  g.strokeStyle='#ffd23f';g.lineWidth=2*d;g.beginPath();g.moveTo(hx,0);g.lineTo(hx,H);g.stroke();
+}
+
+// ---- ループ ----
+const clock=new THREE.Clock();
+function loop(){
+  requestAnimationFrame(loop);
+  const dt=Math.min(clock.getDelta(),.05);
+  let t=-99;
+  if(playing&&actx){t=songT();
+    if(spActive&&t>=spUntil){spUntil=-1;endSpecial()}
+    if(spActive){const b=Math.floor((t-OFS)/BEAT);while(spBeat<=b&&spGot<SP_BEATS){spBeat++;spGot++;score+=SP_BONUS;me.move('U',1);me.move('L',1);spLabel();hud()}}
+    // 相手のスペシャル中は相手の踊りにも毎拍の技を足す
+    if(opp.spUntil>0){if(t<opp.spUntil){const b=Math.floor((t-OFS)/BEAT);while(opp.spBeat<=b){opp.spBeat++;op.move('U',1);op.move('L',1)}}else{opp.spUntil=-1;$('oppSp').style.display='none';oppHud()}}
+  }
+  const sp=inSp();
+  if(me){me.update(dt,t,sp);}
+  const showOpp=mode!=='solo'&&$('opp').style.display!=='none';
+  if(op&&showOpp)op.update(dt,t,oppSp());
+  const ph=t>-99?(((t-OFS)/BEAT)%1+1)%1:0,pulse=t>-99?Math.exp(-ph*6):0;
+  ring.material.opacity=pulse*.9;ring.scale.setScalar(1+(1-pulse)*.15);
+  key.intensity=50+pulse*40;
+  pillars.forEach((p,i)=>{p.scale.y=.6+pulse*.5+(sp?Math.sin(t*8+i)*.3:0)});
+  scene.rotation.y=sp?Math.sin(t*1.5)*.25:scene.rotation.y*.95;
+  confettiUpdate(dt,clock.elapsedTime,sp);
+  drawLane(g2,L.width,L.height,t,spStart(),spUntil,marks,true);
+  R.setScissorTest(false);R.setViewport(0,0,innerWidth,innerHeight);R.render(scene,cam);
+  if(showOpp){
+    drawLane(g3,OL.width,OL.height,t,opp.spUntil-SP_BEATS*BEAT,opp.spUntil,opp.marks,false);
+    const r=$('oppView').getBoundingClientRect();
+    oCam.aspect=r.width/r.height;oCam.updateProjectionMatrix();
+    R.setScissorTest(true);R.setScissor(r.left,innerHeight-r.bottom,r.width,r.height);R.setViewport(r.left,innerHeight-r.bottom,r.width,r.height);
+    R.render(oScene,oCam);R.setScissorTest(false);
+  }
+  // カウントダウン
+  const cd=$('count');if(playing&&actx&&actx.currentTime<t0){cd.style.display='block';cd.textContent=Math.ceil(t0-actx.currentTime)}else cd.style.display='none';
+}
+resize();loop();
+</script>
+</body>
+</html>
