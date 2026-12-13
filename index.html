@@ -469,7 +469,10 @@ const spStart=()=>spUntil-SP_BEATS*BEAT;
 const inSp=()=>playing&&spActive;
 
 function judge(text,col){const j=$('judge');j.textContent=text;j.style.color=col;j.classList.remove('show');void j.offsetWidth;j.classList.add('show')}
+// 点数・コンボが変わるたびに相手へも送る（スペシャルの自動ボーナスなど、ボタン以外の加点も届くように）
+let lastSent='';
 function hud(){$('score').textContent=score.toLocaleString();$('combo').textContent=combo;
+  const st=score+'/'+combo+'/'+pfRun+'/'+(spActive?1:0);if(st!==lastSent&&playing){lastSent=st;send({t:'s',sc:score,cb:combo,pr:pfRun})}
   [...$('dots').children].forEach((d,i)=>d.classList.toggle('on',spActive||i<pfRun))}
 
 function press(key){
@@ -599,6 +602,7 @@ function onMsg(m,fromHost){
       if(m.ok){op.move(m.k,1);op.hold=BEAT*1.5;oppJudge(m.x?'BONUS':m.pf?'PERFECT':'GOOD',m.pf?'#ffd23f':'#4fe3c1')}
       else{op.move(m.k);op.hold=0;oppJudge('MISS','#ff9fb5')}
       oppHud();break;
+    case 's':opp.score=m.sc;opp.combo=m.cb;opp.pr=m.pr;oppHud();break;
     case 'sp':oConf.burst();opp.spUntil=m.u;opp.spBeat=Math.ceil((m.u-OFS)/BEAT)-SP_BEATS;$('oppSp').style.display='block';break;
     case 'end':opp.final=m.sc;opp.score=m.sc;oppHud();if(!playing&&myFinal!=null)resolve(null);break;
   }
