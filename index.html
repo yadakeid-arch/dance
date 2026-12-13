@@ -32,7 +32,12 @@ h1,.big{font-family:"Dela Gothic One","M PLUS 1p",sans-serif;font-weight:400}
 @keyframes pop{0%{opacity:1;transform:translateX(-50%) scale(1.35)}70%{opacity:1;transform:translateX(-50%) scale(1)}100%{opacity:0;transform:translateX(-50%) scale(1)}}
 #sp{position:fixed;left:0;right:0;top:30%;text-align:center;font-size:clamp(30px,8vw,64px);color:var(--sun);pointer-events:none;display:none;text-shadow:0 0 24px var(--hot),0 3px 0 #000}
 #sp small{display:block;font-size:20px;color:var(--ink)}
-#count{position:fixed;left:0;right:0;top:12%;text-align:center;font-size:96px;color:var(--sun);pointer-events:none;display:none;text-shadow:0 4px 0 var(--hot)}
+#count{position:fixed;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:clamp(130px,34vw,280px);line-height:1;color:var(--sun);pointer-events:none;display:none;z-index:4;text-shadow:0 8px 0 var(--hot),0 0 40px #0008}
+#count.pop{animation:cpop .9s ease-out}
+@keyframes cpop{0%{transform:translateY(-50%) scale(1.6);opacity:0}25%{transform:translateY(-50%) scale(1);opacity:1}80%{opacity:1}100%{transform:translateY(-50%) scale(.9);opacity:.2}}
+#endB{position:fixed;left:0;right:0;top:16%;text-align:center;font-size:clamp(44px,11vw,96px);line-height:1.05;color:var(--sun);pointer-events:none;display:none;z-index:4;text-shadow:0 5px 0 var(--hot),0 0 30px #0009}
+#endB.lose{color:#9fb7ff;text-shadow:0 5px 0 #3b3f8f,0 0 30px #0009}
+#cover.res{background:linear-gradient(#24082f00 25%,#24082fdd 60%);place-items:end center;padding-bottom:5vh}
 #pads{position:fixed;left:0;right:0;bottom:12px;height:var(--padH);display:flex;gap:12px;padding:0 14px;justify-content:center;touch-action:none}
 #pads button{flex:1;max-width:320px;height:100%;border-radius:20px;border:0;font:inherit;font-weight:800;font-size:18px;color:#24082f;cursor:pointer;box-shadow:0 6px 0 #0006;transition:transform .05s;touch-action:none}
 #pads button b{display:block;font-family:"Dela Gothic One";font-weight:400;font-size:28px;line-height:1}
@@ -102,6 +107,7 @@ kbd{font-family:inherit;background:#fff2;border-radius:6px;padding:0 8px;font-we
 <div id="judge" class="big"></div>
 <div id="sp" class="big">SPECIAL DANCE!<small id="spb">BONUS +0</small></div>
 <div id="count" class="big"></div>
+<div id="endB" class="big"></div>
 <div id="ofs"></div>
 <div id="pads"><button id="up"><b class="key">A</b>上半身</button><button id="lo"><b class="key">Z</b>下半身</button></div>
 <div id="cover"><div>
@@ -244,6 +250,10 @@ function applyPose(bones,pose,w,mir){
     if(ax==='drop')dropW(bone,ang*w,(sx||0)*w);else rotW(bone,ax,ang*w)}
 }
 
+// 試合後のリアクション：ガッカリ（前かがみで肩を落とし、うつむく）
+const SAD_POSE=[['spine_01',X,.13],['spine_02',X,.12],['spine_03',X,.08],['neck_01',X,.15],['Head',X,.32],
+ ['clavicle_l',X,.25],['clavicle_r',X,.25],['upperarm_l',Z,-.12],['upperarm_r',Z,.12],['lowerarm_l',X,-.15],['lowerarm_r',X,-.15],...squat(.28,.035)];
+const EMO=[{pose:SAD_POSE},{pose:[...UPPER[0].pose,...squat(.35,.06)]}];
 
 const RT_MAP=[['pelvis','Hips'],['spine_01','Spine'],['spine_02','Spine1'],['spine_03','Spine2'],['neck_01','Neck'],['Head','Head'],
  ['clavicle_l','LeftShoulder'],['upperarm_l','LeftArm'],['lowerarm_l','LeftForeArm'],['hand_l','LeftHand'],
@@ -303,9 +313,9 @@ function makeDancer(gm,sc,shadow){
   const mixer=new THREE.AnimationMixer(m),C=n=>gm.animations.find(a=>a.name===n);
   const idle=mixer.clipAction(C('Idle_Loop'));idle.play();
   const danceDur=C('Dance_Loop').duration,dance=mixer.clipAction(C('Dance_Loop'));dance.timeScale=danceDur/(BEAT*2);dance.play();dance.setEffectiveWeight(0);
-  let rt=null,kid=null,dw=0,tok=0;
+  let rt=null,kid=null,dw=0,tok=0,sadW=0,emT=0,emK=0,clk=0;
   const layers={U:{list:UPPER,i:0,act:[]},L:{list:LOWER,i:0,act:[]}};
-  const D={hold:0,id:null};
+  const D={hold:0,id:null,emote:null};
   // 見た目のキャラを差し替える（マネキンは骨の持ち主なので常にいて、選ばれたときだけ表示）
   D.setModel=(g,H)=>{
     if(kid){sc.remove(kid);kid=null}rt=null;
@@ -318,11 +328,17 @@ function makeDancer(gm,sc,shadow){
   D.setChar=async id=>{const my=++tok;D.id=id;const c=CH.find(c=>c.id===id)||CH[0];const g=await loadChar(c.id);if(my===tok)D.setModel(g,c.h)};
   D.reset=()=>{layers.U.i=layers.L.i=0;D.hold=0};
   // 当たり(rand=1)はスペシャル系のノリノリな技をランダムに、ハズレは同じ技を左右1回ずつ順番に
-  D.move=(key,rand)=>{const ly=layers[key],k=rand?Math.floor(Math.random()*ly.list.length*2):ly.i++;
+  D.move=(key,rand,idx,mirr)=>{const ly=layers[key];let k=rand?Math.floor(Math.random()*ly.list.length*2):ly.i++;
+    if(idx!=null)k=idx*2+(mirr?1:0);
     const mv=ly.list[Math.floor(k/2)%ly.list.length];
     for(const a of ly.act)if(a.rel==null)a.rel=a.w;
     ly.act.push({m:mv,mir:k%2===1&&mv.mirror,t:0,D:BEAT,w:0,rel:null,rt:0})};
   D.update=(dt,t,spOn)=>{
+    clk+=dt;
+    // 試合後のリアクション：joy＝ノリノリの横揺れに、バンザイ＆スクワットを毎拍。sad＝立ち姿でうなだれて首を振る
+    if(D.emote==='joy'){spOn=true;emT-=dt;if(emT<=0){emT=BEAT;emK++;
+      D.move('U',0,emK%2?0:5,emK%4>1);D.move('L',0,emK%2?0:1,emK%4>1)}}
+    if(D.emote==='sad')D.hold=0;
     D.hold-=dt;const tgt=(spOn||D.hold>0)?1:0;dw+=(tgt-dw)*Math.min(1,dt*12);
     dance.setEffectiveWeight(dw);idle.setEffectiveWeight(1-dw);
     if(t>-99)dance.time=((((t-OFS)/(BEAT*2))%1+1)%1)*danceDur; // 曲の2拍で1周
@@ -333,6 +349,8 @@ function makeDancer(gm,sc,shadow){
         else{const u=a.t/a.D;a.w=u<.18?ease(u/.18):u<.5?1:1-ease((u-.5)/.5)}
         if(a.w>0.001)applyPose(bones,a.m.pose,a.w,a.mir)}
       ly.act=ly.act.filter(a=>a.rel!=null?a.rt<.1:a.t<a.D)}
+    sadW+=((D.emote==='sad'?1:0)-sadW)*Math.min(1,dt*3);
+    if(sadW>.01){applyPose(bones,SAD_POSE,sadW);rotW(bones.Head,Y,Math.sin(clk*4.5)*.3*sadW)}
     if(rt)rt();
   };
   return D;
@@ -478,27 +496,44 @@ function startAt(wall,seed){
   try{src&&(src.onended=null,src.stop())}catch(_){}
   src=actx.createBufferSource();src.buffer=buf;src.connect(actx.destination);
   t0=actx.currentTime+Math.max(.05,(wall-now())/1000);src.start(t0);playing=true;scr(null);
+  me.emote=null;if(op)op.emote=null;resolved=false;$('endB').style.display='none';$('cover').classList.remove('res');lastCd=null;
   $('ofs').textContent=offset?`判定補正 ${Math.round(offset*1000)}ms`:'';
   resetOpp();
   src.onended=finish;
 }
 function finish(){
   playing=false;if(spActive)endSpecial();
-  send({t:'end',sc:score});myFinal=score;showResult();
+  send({t:'end',sc:score});myFinal=score;
+  // 歓声
+  if(cheerBuf){try{const g=actx.createGain();g.gain.value=.9;g.connect(actx.destination);const c=actx.createBufferSource();c.buffer=cheerBuf;c.connect(g);c.start()}catch(_){}}
+  $('endB').className='big';$('endB').textContent='FINISH!';$('endB').style.display='block';
+  if(mode==='solo')resolve('win');
+  else if(opp.final!=null||!(conn&&conn.open))resolve(null);
+  else setTimeout(()=>resolve(null),3000); // あいての結果が届かなければ、届いている点数で決める
 }
-let myFinal=null;
+let myFinal=null,resolved=false,cfKeep=0,lastCd=null;
+function resolve(force){
+  if(resolved||myFinal==null)return;resolved=true;
+  const b=opp.final!=null?opp.final:opp.score,out=force||(myFinal>b?'win':myFinal<b?'lose':'draw');
+  me.emote=out==='lose'?'sad':'joy';if(op)op.emote=out==='win'?'sad':'joy';
+  if(out!=='lose'){confettiBurst();cfKeep=clock.elapsedTime+4.5}
+  const e=$('endB');e.className='big'+(out==='lose'?' lose':'');
+  e.textContent=mode==='solo'?'FINISH!':out==='win'?'YOU WIN!':out==='lose'?'YOU LOSE…':'DRAW';
+  setTimeout(showResult,3500);
+}
 function showResult(){
-  scr('sRes');
+  $('endB').style.display='none';
+  scr('sRes');$('cover').classList.add('res');
   const rows=[['あなた',myFinal]];
   if(mode!=='solo')rows.push(['あいて',opp.final!=null?opp.final:opp.score]);
   $('resTable').innerHTML=rows.map(([n,v])=>`<tr><td>${n}</td><td>${(v||0).toLocaleString()}</td></tr>`).join('');
   if(mode==='solo'){$('resTitle').textContent=`SCORE ${myFinal.toLocaleString()}`;$('resMsg').textContent='おつかれさまでした！';}
-  else if(opp.final==null&&conn&&conn.open){$('resTitle').textContent='集計中…';$('resMsg').textContent='あいての曲が終わるのを待っています';}
   else{const a=myFinal,b=opp.final!=null?opp.final:opp.score;$('resTitle').textContent=a>b?'YOU WIN!':a<b?'YOU LOSE…':'DRAW';$('resMsg').textContent=conn&&conn.open?'':'あいてとの接続が切れました';}
   $('again').textContent=mode==='guest'?'ホストの再開を待つ':'もう一度';$('again').disabled=mode==='guest';
 }
-$('solo').onclick=async()=>{await initAudio();mode='solo';startAt(now()+300,Math.random()*2**32)};
-$('again').onclick=async()=>{await initAudio();if(mode==='solo')startAt(now()+300,Math.random()*2**32);else if(mode==='host')hostStart()};
+const CD_MS=3050; // カウントダウン3秒
+$('solo').onclick=async()=>{await initAudio();mode='solo';startAt(now()+CD_MS,Math.random()*2**32)};
+$('again').onclick=async()=>{await initAudio();if(mode==='solo')startAt(now()+CD_MS,Math.random()*2**32);else if(mode==='host')hostStart()};
 $('toMenu').onclick=()=>{leaveRoom();scr('sMenu')};
 
 // ---- 対戦（PeerJS・2人）----
@@ -523,7 +558,7 @@ function onMsg(m,fromHost){
       else{op.move(m.k);op.hold=0;oppJudge('MISS','#ff9fb5')}
       oppHud();break;
     case 'sp':opp.spUntil=m.u;opp.spBeat=Math.ceil((m.u-OFS)/BEAT)-SP_BEATS;$('oppSp').style.display='block';break;
-    case 'end':opp.final=m.sc;opp.score=m.sc;oppHud();if(!playing&&myFinal!=null)showResult();break;
+    case 'end':opp.final=m.sc;opp.score=m.sc;oppHud();if(!playing&&myFinal!=null)resolve(null);break;
   }
 }
 function roomMsg(t){$('roomMsg').textContent=t}
@@ -532,7 +567,7 @@ function leaveRoom(){try{conn&&conn.close()}catch(_){}try{peer&&peer.destroy()}c
 function wire(c,isHost){
   conn=c;
   c.on('data',m=>onMsg(m,!isHost));
-  c.on('close',()=>{roomMsg('あいてとの接続が切れました');$('vsGo').disabled=true;guestReady=false;if(mode==='host'){picks.g=null;renderPickers()}$('oppSt').textContent='接続が切れました';if(!playing&&myFinal!=null)showResult()});
+  c.on('close',()=>{roomMsg('あいてとの接続が切れました');$('vsGo').disabled=true;guestReady=false;if(mode==='host'){picks.g=null;renderPickers()}$('oppSt').textContent='接続が切れました';if(!playing&&myFinal!=null)resolve(null)});
 }
 $('host').onclick=async()=>{
   await initAudio();
@@ -565,7 +600,7 @@ $('join').onclick=async()=>{
 };
 function hostStart(){if(!(conn&&conn.open&&guestReady)){scr('sRoom');roomMsg('あいてがいません');return}
   if(!(picks.h&&picks.g)){scr('sRoom');applyPicks();return}
-  const seed=Math.floor(Math.random()*2**32),at=now()+3000;send({t:'go',seed,at});startAt(at,seed)}
+  const seed=Math.floor(Math.random()*2**32),at=now()+CD_MS+150;send({t:'go',seed,at});startAt(at,seed)}
 $('vsGo').onclick=async()=>{await initAudio();hostStart()};
 $('leave').onclick=()=>{leaveRoom();scr('sMenu')};
 
@@ -613,7 +648,7 @@ function loop(){
   key.intensity=50+pulse*40;
   pillars.forEach((p,i)=>{p.scale.y=.6+pulse*.5+(sp?Math.sin(t*8+i)*.3:0)});
   scene.rotation.y=sp?Math.sin(t*1.5)*.25:scene.rotation.y*.95;
-  confettiUpdate(dt,clock.elapsedTime,sp);
+  confettiUpdate(dt,clock.elapsedTime,sp||clock.elapsedTime<cfKeep);
   drawLane(g2,L.width,L.height,t,spStart(),spUntil,marks,true);
   R.setScissorTest(false);R.setViewport(0,0,innerWidth,innerHeight);R.render(scene,cam);
   if(showOpp){
@@ -624,7 +659,9 @@ function loop(){
     R.render(oScene,oCam);R.setScissorTest(false);
   }
   // カウントダウン
-  const cd=$('count');if(playing&&actx&&actx.currentTime<t0){cd.style.display='block';cd.textContent=Math.ceil(t0-actx.currentTime)}else cd.style.display='none';
+  const cd=$('count');let cn=null;
+  if(playing&&actx){const r=t0-actx.currentTime;if(r>0)cn=String(Math.min(3,Math.ceil(r)));else if(r>-.7)cn='GO!'}
+  if(cn!==lastCd){lastCd=cn;cd.style.display=cn?'block':'none';if(cn){cd.textContent=cn;cd.classList.remove('pop');void cd.offsetWidth;cd.classList.add('pop')}}
 }
 resize();loop();
 </script>
